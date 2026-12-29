@@ -499,6 +499,15 @@
       },
     };
 
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function renderCV(lang) {
       const d = DATA[lang === 'en' ? 'en' : 'id'];
       document.documentElement.lang = lang === 'en' ? 'en' : 'id';
@@ -528,11 +537,11 @@
           (e) => `
           <div class="item">
             <div class="item-head">
-              <span class="item-title">${e.title}</span>
-              <span class="item-date">${e.date}</span>
+              <span class="item-title">${escapeHtml(e.title)}</span>
+              <span class="item-date">${escapeHtml(e.date)}</span>
             </div>
-            <div class="item-org">${e.org}</div>
-            <ul>${e.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>
+            <div class="item-org">${escapeHtml(e.org)}</div>
+            <ul>${e.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>
           </div>`
         )
         .join('');
@@ -542,25 +551,25 @@
           (e) => `
           <div class="item">
             <div class="item-head">
-              <span class="item-title">${e.title}</span>
-              <span class="item-date">${e.date}</span>
+              <span class="item-title">${escapeHtml(e.title)}</span>
+              <span class="item-date">${escapeHtml(e.date)}</span>
             </div>
-            <div class="item-org">${e.org}</div>
-            <p class="note-line">${e.note}</p>
+            <div class="item-org">${escapeHtml(e.org)}</div>
+            <p class="note-line">${escapeHtml(e.note)}</p>
           </div>`
         )
         .join('');
 
       document.getElementById('certList').innerHTML = d.certs
-        .map((c) => `<div class="side-item"><strong>${c.label}</strong><p>${c.sub}</p></div>`)
+        .map((c) => `<div class="side-item"><strong>${escapeHtml(c.label)}</strong><p>${escapeHtml(c.sub)}</p></div>`)
         .join('');
 
       document.getElementById('projList').innerHTML = d.projects
-        .map((p) => `<div class="side-item"><strong>${p.name}</strong><p>${p.desc}</p></div>`)
+        .map((p) => `<div class="side-item"><strong>${escapeHtml(p.name)}</strong><p>${escapeHtml(p.desc)}</p></div>`)
         .join('');
 
       document.getElementById('skillList').innerHTML = d.skills
-        .map((s) => `<div class="side-item skill-group"><strong>${s.group}</strong><p>${s.items}</p></div>`)
+        .map((s) => `<div class="side-item skill-group"><strong>${escapeHtml(s.group)}</strong><p>${escapeHtml(s.items)}</p></div>`)
         .join('');
 
       document.querySelectorAll('.toolbar [data-lang]').forEach((b) => {

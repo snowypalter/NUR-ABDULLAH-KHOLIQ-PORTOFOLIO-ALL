@@ -3,11 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0C0C10" />
   <title>Motion Showreel — Nur Abdullah Kholiq</title>
+  <meta name="description" content="Motion showreel Remotion 48kHz SFX portofolio Nur Abdullah Kholiq — menampilkan profil farmasi klinis, Ruang Obat, TENSI CARE, Kalarma Village, dan bukti karya kreatif." />
+  <meta property="og:title" content="Motion Showreel — Nur Abdullah Kholiq" />
+  <meta property="og:description" content="Screening room video portofolio Nur Abdullah Kholiq (Farmasi Klinis, Desain Visual &amp; Aplikasi Web Kesehatan)." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="/media/formal-real.webp" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%230C0C10'/%3E%3Crect x='3' y='3' width='58' height='58' rx='3' fill='none' stroke='%23B39AE3' stroke-width='2.5'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='%23F5F4F0' font-family='Georgia,serif' font-size='26' font-weight='600'%3ENK%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/main.css?v=20261214a" />
+  <link rel="stylesheet" href="/css/main.css?v=20261229a" />
   <style>
     :root {
       --obsidian: #0C0C10;
@@ -256,7 +263,9 @@
       const fileName = src.split('/').pop() || 'showreel.mp4';
       downloadBtn.dataset.videoFile = fileName;
       switchers.forEach((item) => {
-        item.classList.toggle('active', item.getAttribute('data-src') === src);
+        const isMatch = item.getAttribute('data-src') === src;
+        item.classList.toggle('active', isMatch);
+        item.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
       });
     }
 
@@ -301,6 +310,6 @@
       downloadBtn.innerHTML = origHtml;
     });
   </script>
-  <script src="/js/hygieia-bg.js?v=20261213a" defer></script>
+  <script src="/js/hygieia-bg.js?v=20261229a" defer></script>
 </body>
 </html>

@@ -16,6 +16,49 @@
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
   }
 
+  function syncBodyScrollLock() {
+    const anyModalOpen = Boolean(
+      document.querySelector('.lightbox.open, .cv-modal.open, .qr-modal.open, .drive-modal.open')
+    );
+    document.body.style.overflow = anyModalOpen ? 'hidden' : '';
+  }
+
+  function isSafeLinkUrl(rawUrl) {
+    if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+    if (rawUrl === '#') return true;
+    try {
+      const parsed = new URL(rawUrl, window.location.origin);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function copyText(val) {
+    if (!val) return false;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(val);
+        return true;
+      } catch (_) {}
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = val;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return Boolean(ok);
+    } catch (_) {
+      return false;
+    }
+  }
+
   // -------------------------------------------------------------------------
   // Obsidian Dark / Alabaster Light Theme Switcher
   // -------------------------------------------------------------------------
@@ -178,10 +221,13 @@
   const menuToggle = $('#menuToggle');
   const mobileDrawer = $('#mobileDrawer');
 
-  function setDrawer(open) {
+  function setDrawer(open, { returnFocus = false } = {}) {
     if (!mobileDrawer || !menuToggle) return;
     mobileDrawer.classList.toggle('open', open);
     menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!open && returnFocus) {
+      menuToggle.focus();
+    }
   }
 
   menuToggle?.addEventListener('click', () => {
@@ -190,6 +236,14 @@
 
   $$('#mobileDrawer a').forEach((link) => {
     link.addEventListener('click', () => setDrawer(false));
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!mobileDrawer?.classList.contains('open')) return;
+    const target = e.target;
+    if (target instanceof Node && !mobileDrawer.contains(target) && !menuToggle?.contains(target)) {
+      setDrawer(false);
+    }
   });
 
   // -------------------------------------------------------------------------
@@ -392,7 +446,7 @@
       descEn: 'Published 31 medical literature and editorial typography works blending storytelling with health communication.',
       actionId: 'Buka Arsip @breatodox_ →',
       actionEn: 'Inspect @breatodox_ →',
-      target: { type: 'project', match: 'Sastra Medis' },
+      target: { type: 'project', match: 'Sastra Medis (@breatodox_)' },
     },
   };
 
@@ -695,7 +749,7 @@
       }
     }
 
-    const href = card.dataset.link || '#';
+    const href = isSafeLinkUrl(card.dataset.link) ? card.dataset.link : '#';
     if (lbLink) lbLink.href = href;
     if (lbLinkText) {
       const isAiStudio = href.includes('ai.studio/apps');
@@ -709,6 +763,7 @@
 
     lightbox.classList.add('open');
     lightbox.setAttribute('aria-hidden', 'false');
+    syncBodyScrollLock();
     lbClose?.focus();
   }
 
@@ -722,17 +777,18 @@
     if (!lightbox) return;
     lightbox.classList.remove('open');
     lightbox.setAttribute('aria-hidden', 'true');
+    syncBodyScrollLock();
     if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
       lastFocusedEl.focus();
       lastFocusedEl = null;
     }
   }
 
-  function trapFocus(e) {
-    if (e.key !== 'Tab' || !lbDialog) return;
+  function trapFocusIn(container, e) {
+    if (e.key !== 'Tab' || !container) return;
     const focusables = $$(
-      'a[href]:not([hidden]), button:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"])',
-      lbDialog
+      'a[href]:not([hidden]), button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden]), select:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"])',
+      container
     ).filter((el) => el.offsetParent !== null);
     if (!focusables.length) return;
 
@@ -757,21 +813,24 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && mobileDrawer?.classList.contains('open')) {
-      setDrawer(false);
-    }
-    if (e.key === 'Escape' && cvModal?.classList.contains('open')) {
-      closeCvModal();
+      setDrawer(false, { returnFocus: true });
       return;
     }
-    if (e.key === 'Escape' && qrModal?.classList.contains('open')) {
-      closeQrModal();
+    if (cvModal?.classList.contains('open')) {
+      if (e.key === 'Escape') closeCvModal();
+      else if (e.key === 'Tab') trapFocusIn($('.cv-modal-dialog', cvModal), e);
+      return;
+    }
+    if (qrModal?.classList.contains('open')) {
+      if (e.key === 'Escape') closeQrModal();
+      else if (e.key === 'Tab') trapFocusIn($('.qr-modal-dialog', qrModal), e);
       return;
     }
     if (!lightbox?.classList.contains('open')) return;
     if (e.key === 'Escape') closeLightbox();
     else if (e.key === 'ArrowLeft') stepLightbox(-1);
     else if (e.key === 'ArrowRight') stepLightbox(1);
-    else if (e.key === 'Tab') trapFocus(e);
+    else if (e.key === 'Tab') trapFocusIn(lbDialog, e);
   });
 
   // -------------------------------------------------------------------------
@@ -781,24 +840,32 @@
     btn.addEventListener('click', async () => {
       const val = btn.dataset.copy || '';
       const isEn = document.documentElement.lang === 'en';
-      try {
-        if (navigator.clipboard && val) await navigator.clipboard.writeText(val);
+      const copied = await copyText(val);
+      if (copied) {
         showToast((isEn ? 'Copied: ' : 'Tersalin: ') + val);
-      } catch (_) {}
+      } else {
+        showToast(isEn ? 'Unable to copy automatically' : 'Gagal menyalin otomatis');
+      }
     });
   });
 
   $('#shareBtn')?.addEventListener('click', async () => {
     const isEn = document.documentElement.lang === 'en';
     const url = window.location.href;
-    try {
-      if (navigator.share) {
+    if (navigator.share) {
+      try {
         await navigator.share({ title: document.title, url });
         return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
       }
-      if (navigator.clipboard) await navigator.clipboard.writeText(url);
-      showToast(isEn ? 'Portfolio link copied' : 'Tautan portofolio disalin');
-    } catch (_) {}
+    }
+    const copied = await copyText(url);
+    showToast(
+      copied
+        ? (isEn ? 'Portfolio link copied' : 'Tautan portofolio disalin')
+        : (isEn ? 'Unable to copy link automatically' : 'Gagal menyalin tautan otomatis')
+    );
   });
 
   $('#printCvBtn')?.addEventListener('click', () => window.print());
@@ -847,6 +914,7 @@
     }
     cvModal.classList.add('open');
     cvModal.setAttribute('aria-hidden', 'false');
+    syncBodyScrollLock();
     cvModalClose?.focus();
   }
 
@@ -854,6 +922,7 @@
     if (!cvModal) return;
     cvModal.classList.remove('open');
     cvModal.setAttribute('aria-hidden', 'true');
+    syncBodyScrollLock();
     if (lastCvTrigger && typeof lastCvTrigger.focus === 'function') {
       lastCvTrigger.focus();
       lastCvTrigger = null;
@@ -1006,6 +1075,7 @@
     updateQrGenerator();
     qrModal.classList.add('open');
     qrModal.setAttribute('aria-hidden', 'false');
+    syncBodyScrollLock();
     qrModalClose?.focus();
   }
 
@@ -1013,6 +1083,7 @@
     if (!qrModal) return;
     qrModal.classList.remove('open');
     qrModal.setAttribute('aria-hidden', 'true');
+    syncBodyScrollLock();
     if (lastQrTrigger && typeof lastQrTrigger.focus === 'function') {
       lastQrTrigger.focus();
       lastQrTrigger = null;
@@ -1034,10 +1105,12 @@
   qrCopyUrlBtn?.addEventListener('click', async () => {
     const isEn = getCurrentLang() === 'en';
     const url = qrTargetUrl?.textContent || '';
-    try {
-      if (navigator.clipboard && url) await navigator.clipboard.writeText(url);
-      showToast(isEn ? 'Shortcut URL copied' : 'Tautan jalan pintas disalin');
-    } catch (_) {}
+    const copied = await copyText(url);
+    showToast(
+      copied
+        ? (isEn ? 'Shortcut URL copied' : 'Tautan jalan pintas disalin')
+        : (isEn ? 'Unable to copy shortcut URL' : 'Gagal menyalin tautan jalan pintas')
+    );
   });
 
   qrDownloadPngBtn?.addEventListener('click', async () => {

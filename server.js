@@ -83,7 +83,11 @@ app.get('/api/qr', async (req, res) => {
     if (!raw || raw.length > 1024) {
       return res.status(400).json({ error: 'Invalid or missing text parameter' });
     }
-    const format = req.query.format === 'png' ? 'png' : 'svg';
+    const requestedFormat = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : '';
+    if (requestedFormat && requestedFormat !== 'svg' && requestedFormat !== 'png') {
+      return res.status(400).json({ error: 'Unsupported QR format' });
+    }
+    const format = requestedFormat === 'png' ? 'png' : 'svg';
     const options = {
       errorCorrectionLevel: 'M',
       margin: 2,
@@ -106,6 +110,7 @@ app.get('/api/qr', async (req, res) => {
 
     const svg = await QRCode.toString(raw, { ...options, type: 'svg' });
     res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
     res.setHeader('Cache-Control', 'public, max-age=3600');
     return res.status(200).send(svg);
   } catch (err) {

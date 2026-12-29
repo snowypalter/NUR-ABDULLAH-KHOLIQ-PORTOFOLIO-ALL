@@ -91,6 +91,23 @@ function isEn() {
   return document.documentElement.lang === 'en';
 }
 
+function isSafeHttpUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl, window.location.origin);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch (_) {
+    return false;
+  }
+}
+
+function syncBodyScrollLock() {
+  const anyModalOpen = Boolean(
+    document.querySelector('.lightbox.open, .cv-modal.open, .qr-modal.open, .drive-modal.open')
+  );
+  document.body.style.overflow = anyModalOpen ? 'hidden' : '';
+}
+
 function notifyToast(msg) {
   const toast = document.getElementById('toast');
   if (!toast) return;
@@ -138,12 +155,8 @@ function renderUserBar(user) {
   if (userNameEl) userNameEl.textContent = name;
   if (userEmailEl) userEmailEl.textContent = email;
 
-  if (user.photoURL && userAvatarEl && userFallbackEl) {
-    userAvatarEl.src = user.photoURL;
-    userAvatarEl.alt = name;
-    userAvatarEl.hidden = false;
-    userFallbackEl.hidden = true;
-  } else if (userAvatarEl && userFallbackEl) {
+  const setFallbackInitials = () => {
+    if (!userAvatarEl || !userFallbackEl) return;
     userAvatarEl.hidden = true;
     userFallbackEl.hidden = false;
     const initials = name
@@ -153,6 +166,16 @@ function renderUserBar(user) {
       .map((s) => s[0].toUpperCase())
       .join('');
     userFallbackEl.textContent = initials || 'GD';
+  };
+
+  if (isSafeHttpUrl(user.photoURL) && userAvatarEl && userFallbackEl) {
+    userAvatarEl.onerror = setFallbackInitials;
+    userAvatarEl.src = user.photoURL;
+    userAvatarEl.alt = name;
+    userAvatarEl.hidden = false;
+    userFallbackEl.hidden = true;
+  } else {
+    setFallbackInitials();
   }
 }
 
@@ -252,7 +275,7 @@ function renderDriveFiles(files) {
     const actionsEl = document.createElement('div');
     actionsEl.className = 'drive-file-actions';
 
-    if (file.webViewLink) {
+    if (isSafeHttpUrl(file.webViewLink)) {
       const openLink = document.createElement('a');
       openLink.className = 'drive-row-btn';
       openLink.href = file.webViewLink;
@@ -325,12 +348,15 @@ async function fetchDriveFiles() {
   }
 }
 
+let lastConfirmTrigger = null;
+
 function openDriveConfirmModal({ kicker, title, message, submitLabel, defaultValue, inputLabel, withInput = false }) {
   return new Promise((resolve) => {
     if (!confirmModal) {
       resolve(null);
       return;
     }
+    lastConfirmTrigger = document.activeElement;
     pendingModalResolver = resolve;
     if (confirmKicker) confirmKicker.textContent = kicker || 'GOOGLE DRIVE';
     if (confirmTitle) confirmTitle.textContent = title;
@@ -349,7 +375,7 @@ function openDriveConfirmModal({ kicker, title, message, submitLabel, defaultVal
 
     confirmModal.classList.add('open');
     confirmModal.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
+    syncBodyScrollLock();
     setTimeout(() => {
       if (withInput && confirmInput) {
         confirmInput.focus();
@@ -365,7 +391,11 @@ function closeDriveConfirmModal(result) {
   if (!confirmModal) return;
   confirmModal.classList.remove('open');
   confirmModal.setAttribute('aria-hidden', 'true');
-  document.body.style.overflow = '';
+  syncBodyScrollLock();
+  if (lastConfirmTrigger && typeof lastConfirmTrigger.focus === 'function') {
+    lastConfirmTrigger.focus();
+  }
+  lastConfirmTrigger = null;
   const res = pendingModalResolver;
   pendingModalResolver = null;
   if (res) res(result);
@@ -395,8 +425,27 @@ confirmInput?.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && confirmModal?.classList.contains('open')) {
+  if (!confirmModal?.classList.contains('open')) return;
+  if (e.key === 'Escape') {
     closeDriveConfirmModal(null);
+    return;
+  }
+  if (e.key === 'Tab') {
+    const dialog = confirmModal.querySelector('.drive-modal-dialog');
+    if (!dialog) return;
+    const focusables = [
+      ...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+    ].filter((el) => el.offsetParent !== null);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
   }
 });
 
