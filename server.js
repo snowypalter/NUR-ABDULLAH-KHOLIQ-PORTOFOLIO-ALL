@@ -47,14 +47,21 @@ const staticNoCache = {
 };
 
 app.use('/css', express.static(path.join(__dirname, 'public/css'), staticNoCache));
+app.use('/public/css', express.static(path.join(__dirname, 'public/css'), staticNoCache));
 app.use('/js', express.static(path.join(__dirname, 'public/js'), staticNoCache));
+app.use('/public/js', express.static(path.join(__dirname, 'public/js'), staticNoCache));
 app.use('/media', express.static(path.join(__dirname, 'public/media'), staticLongCache));
+app.use('/public/media', express.static(path.join(__dirname, 'public/media'), staticLongCache));
 app.use('/cv', express.static(path.join(__dirname, 'public/cv'), staticNoCache));
+app.use('/public/cv', express.static(path.join(__dirname, 'public/cv'), staticNoCache));
 app.use('/assets/aistudio', express.static(path.join(__dirname, 'public/assets/aistudio'), staticLongCache));
+app.use('/public/assets/aistudio', express.static(path.join(__dirname, 'public/assets/aistudio'), staticLongCache));
 app.use('/src/assets/images', express.static(path.join(__dirname, 'src/assets/images'), staticLongCache));
 app.use('/assets', express.static(path.join(__dirname, 'assets'), staticLongCache));
 app.use('/videos', express.static(path.join(__dirname, 'public/videos'), staticLongCache));
 app.use('/videos', express.static(path.join(__dirname, 'video/out'), staticLongCache));
+app.use('/public/videos', express.static(path.join(__dirname, 'public/videos'), staticLongCache));
+app.use('/public/videos', express.static(path.join(__dirname, 'video/out'), staticLongCache));
 
 app.get('/videos/download/:file', (req, res) => {
   const allowed = new Set([
@@ -151,7 +158,12 @@ app.get(['/showreel', '/showreel.html'], (_req, res) => {
   res.sendFile(path.join(__dirname, 'showreel.html'));
 });
 
-app.get(['/cv/preview', '/cv'], (_req, res) => {
+app.get('/cv', (req, res) => {
+  const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+  return res.redirect(302, '/cv/preview' + qs);
+});
+
+app.get(['/cv/preview', '/public/cv/cv-print.html'], (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public/cv/cv-print.html'));
 });

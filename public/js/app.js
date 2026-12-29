@@ -887,10 +887,11 @@
 
   function getCvDownloadMeta(lang) {
     const isEn = lang === 'en';
+    const filename = isEn ? 'CV-Nur-Abdullah-Kholiq-EN.pdf' : 'CV-Nur-Abdullah-Kholiq.pdf';
     return {
-      url: `/cv/download?lang=${isEn ? 'en' : 'id'}`,
-      filename: isEn ? 'CV-Nur-Abdullah-Kholiq-EN.pdf' : 'CV-Nur-Abdullah-Kholiq.pdf',
-      previewUrl: `/cv/preview?lang=${isEn ? 'en' : 'id'}`,
+      url: `public/cv/${filename}`,
+      filename,
+      previewUrl: `public/cv/cv-print.html?lang=${isEn ? 'en' : 'id'}`,
     };
   }
 
@@ -962,7 +963,7 @@
     showToast(isEn ? 'Preparing CV PDF...' : 'Menyiapkan CV PDF...');
 
     try {
-      const res = await fetch(`${meta.url}&t=${Date.now()}`, {
+      const res = await fetch(`${meta.url}?t=${Date.now()}`, {
         method: 'GET',
         cache: 'no-store',
         headers: { Accept: 'application/pdf' },
@@ -1019,15 +1020,15 @@
 
   function getQrPresets(lang) {
     const isEn = lang === 'en';
-    const origin = window.location.origin;
+    const baseUrl = new URL('./', window.location.href).href;
     return {
       portfolio: {
         label: isEn ? 'Main Portfolio' : 'Portofolio Utama',
-        url: `${origin}/`,
+        url: baseUrl,
       },
       cv: {
         label: isEn ? 'Executive CV (A4)' : 'CV Eksekutif (A4)',
-        url: `${origin}/cv/preview?lang=${isEn ? 'en' : 'id'}`,
+        url: new URL(`public/cv/cv-print.html?lang=${isEn ? 'en' : 'id'}`, baseUrl).href,
       },
       whatsapp: {
         label: isEn ? 'WhatsApp Direct Chat' : 'Chat WhatsApp Langsung',
@@ -1035,7 +1036,7 @@
       },
       showreel: {
         label: isEn ? 'Motion Showreel' : 'Showreel Motion',
-        url: `${origin}/showreel`,
+        url: new URL('showreel.html', baseUrl).href,
       },
       ruangObat: {
         label: isEn ? 'Ruang Obat Web App' : 'Aplikasi Ruang Obat',
@@ -1046,6 +1047,24 @@
         url: 'https://www.linkedin.com/in/nur-abdullah-kholiq-905199295',
       },
     };
+  }
+
+  async function renderClientQrDataUrl(text, format = 'svg') {
+    const qrApi = window.PortfolioQR;
+    if (!qrApi) return null;
+    const opts = {
+      errorCorrectionLevel: 'M',
+      margin: 2,
+      color: { dark: '#131217', light: '#FFFFFF' },
+    };
+    if (format === 'png' && typeof qrApi.toDataURL === 'function') {
+      return qrApi.toDataURL(text, { ...opts, width: 512 });
+    }
+    if (typeof qrApi.toString === 'function') {
+      const svg = await qrApi.toString(text, { ...opts, type: 'svg' });
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    }
+    return null;
   }
 
   function updateQrGenerator(presetKey) {
@@ -1061,8 +1080,20 @@
     if (qrPresetLabel) qrPresetLabel.textContent = chosen.label;
     if (qrTargetUrl) qrTargetUrl.textContent = chosen.url;
     if (qrPreviewImg) {
-      qrPreviewImg.src = `/api/qr?text=${encodeURIComponent(chosen.url)}`;
       qrPreviewImg.alt = `QR ${chosen.label}`;
+      if (window.PortfolioQR) {
+        renderClientQrDataUrl(chosen.url, 'svg')
+          .then((dataUri) => {
+            if (dataUri && qrTargetUrl?.textContent === chosen.url) {
+              qrPreviewImg.src = dataUri;
+            }
+          })
+          .catch(() => {
+            qrPreviewImg.src = `/api/qr?text=${encodeURIComponent(chosen.url)}`;
+          });
+      } else {
+        qrPreviewImg.src = `/api/qr?text=${encodeURIComponent(chosen.url)}`;
+      }
     }
     if (qrOpenTarget) {
       qrOpenTarget.href = chosen.url;
@@ -1119,20 +1150,28 @@
     if (!url) return;
     try {
       showToast(isEn ? 'Preparing QR PNG...' : 'Menyiapkan gambar QR...');
-      const res = await fetch(`/api/qr?format=png&download=1&text=${encodeURIComponent(url)}`, {
-        cache: 'no-store',
-      });
-      if (!res.ok) throw new Error('QR PNG failed');
-      const blob = await res.blob();
-      const blobUrl = URL.createObjectURL(blob);
+      let href = null;
+      let shouldRevoke = false;
+      const clientPng = await renderClientQrDataUrl(url, 'png').catch(() => null);
+      if (clientPng) {
+        href = clientPng;
+      } else {
+        const res = await fetch(`/api/qr?format=png&download=1&text=${encodeURIComponent(url)}`, {
+          cache: 'no-store',
+        });
+        if (!res.ok) throw new Error('QR PNG failed');
+        const blob = await res.blob();
+        href = URL.createObjectURL(blob);
+        shouldRevoke = true;
+      }
       const a = document.createElement('a');
-      a.href = blobUrl;
+      a.href = href;
       a.download = `qr-${activeQrPreset}-nur-abdullah.png`;
       a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+      if (shouldRevoke) setTimeout(() => URL.revokeObjectURL(href), 5000);
       showToast(isEn ? 'QR PNG downloaded' : 'Gambar QR PNG diunduh');
     } catch (_) {
       showToast(isEn ? 'Unable to download QR image' : 'Gagal mengunduh gambar QR');
@@ -1263,7 +1302,7 @@
   inlineReelDownload?.addEventListener('click', async () => {
     if (inlineReelDownload.dataset.downloading === '1') return;
     const fileName = inlineReelDownload.dataset.videoFile || 'portfolio-minimal-showcase.mp4';
-    const streamUrl = `/videos/${encodeURIComponent(fileName)}`;
+    const streamUrl = `public/videos/${encodeURIComponent(fileName)}`;
     const isEn = getCurrentLang() === 'en';
 
     inlineReelDownload.dataset.downloading = '1';
@@ -1273,7 +1312,6 @@
     try {
       const res = await fetch(streamUrl, {
         method: 'GET',
-        credentials: 'include',
         headers: { Accept: 'video/mp4,application/octet-stream,*/*' },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

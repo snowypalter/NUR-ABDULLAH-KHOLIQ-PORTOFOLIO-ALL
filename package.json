@@ -8,8 +8,8 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check lib/cv-generator.js && node --check public/js/i18n.js && node --check public/js/cap-filter-logic.js && node --check public/js/drive-helpers.js && node --check public/js/app.js && node --check public/js/hygieia-bg.js && node --check public/js/drive-workspace.js",
-    "lint": "node --check server.js && node --check lib/cv-generator.js && node --check public/js/i18n.js && node --check public/js/cap-filter-logic.js && node --check public/js/drive-helpers.js && node --check public/js/app.js && node --check public/js/hygieia-bg.js && node --check public/js/drive-workspace.js"
+    "build": "node --check server.js && node --check lib/cv-generator.js && node --check public/js/i18n.js && node --check public/js/cap-filter-logic.js && node --check public/js/drive-helpers.js && node --check public/js/qrcode-client.js && node --check public/js/app.js && node --check public/js/hygieia-bg.js && node --check public/js/drive-workspace.js",
+    "lint": "node --check server.js && node --check lib/cv-generator.js && node --check public/js/i18n.js && node --check public/js/cap-filter-logic.js && node --check public/js/drive-helpers.js && node --check public/js/qrcode-client.js && node --check public/js/app.js && node --check public/js/hygieia-bg.js && node --check public/js/drive-workspace.js"
   },
   "dependencies": {
     "compression": "^1.8.2",

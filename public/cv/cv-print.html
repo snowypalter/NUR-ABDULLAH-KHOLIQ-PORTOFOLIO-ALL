@@ -235,7 +235,7 @@
       <button class="t-btn active" type="button" data-lang="id">ID</button>
       <button class="t-btn" type="button" data-lang="en">EN</button>
       <button class="t-btn" type="button" id="printBtn">Cetak / Simpan PDF</button>
-      <a class="t-btn primary" id="downloadPdfBtn" href="/cv/download?lang=id" download="CV-Nur-Abdullah-Kholiq.pdf">Unduh PDF ↓</a>
+      <a class="t-btn primary" id="downloadPdfBtn" href="CV-Nur-Abdullah-Kholiq.pdf" download="CV-Nur-Abdullah-Kholiq.pdf">Unduh PDF ↓</a>
     </div>
   </div>
 
@@ -257,7 +257,7 @@
         </div>
       </div>
       <div class="photo">
-        <img src="/cv/cv-portrait.jpg" alt="Potret formal Nur Abdullah Kholiq" />
+        <img src="cv-portrait.jpg" alt="Potret formal Nur Abdullah Kholiq" />
       </div>
     </header>
 
@@ -528,9 +528,10 @@
       document.getElementById('printBtn').textContent = d.printBtn;
 
       const dlBtn = document.getElementById('downloadPdfBtn');
+      const pdfFile = lang === 'en' ? 'CV-Nur-Abdullah-Kholiq-EN.pdf' : 'CV-Nur-Abdullah-Kholiq.pdf';
       dlBtn.textContent = d.dlBtn;
-      dlBtn.href = '/cv/download?lang=' + (lang === 'en' ? 'en' : 'id');
-      dlBtn.setAttribute('download', lang === 'en' ? 'CV-Nur-Abdullah-Kholiq-EN.pdf' : 'CV-Nur-Abdullah-Kholiq.pdf');
+      dlBtn.href = pdfFile;
+      dlBtn.setAttribute('download', pdfFile);
 
       document.getElementById('expList').innerHTML = d.experiences
         .map(
@@ -591,7 +592,7 @@
       const lang = document.documentElement.lang === 'en' ? 'en' : 'id';
       const filename = lang === 'en' ? 'CV-Nur-Abdullah-Kholiq-EN.pdf' : 'CV-Nur-Abdullah-Kholiq.pdf';
       try {
-        const res = await fetch(`/cv/download?lang=${lang}&t=${Date.now()}`, { cache: 'no-store' });
+        const res = await fetch(`${filename}?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error('Download failed');
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);

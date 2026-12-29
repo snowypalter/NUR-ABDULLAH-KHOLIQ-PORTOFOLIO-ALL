@@ -573,7 +573,7 @@ async function handleSaveCvToDrive() {
   if (saveCvBtn) saveCvBtn.disabled = true;
   try {
     notifyToast(isEn() ? 'Saving CV PDF to Google Drive...' : 'Menyimpan CV PDF ke Google Drive...');
-    const cvRes = await fetch(`/cv/download?lang=${lang}`, { credentials: 'include' });
+    const cvRes = await fetch(`public/cv/${fileName}`);
     if (!cvRes.ok) throw new Error(`HTTP ${cvRes.status}`);
     const pdfBlob = await cvRes.blob();
     await uploadBlobToDrive(fileName, pdfBlob, 'application/pdf');
@@ -716,9 +716,27 @@ async function handleSignOut() {
 async function initDriveWorkspace() {
   renderAuthView();
   try {
-    const cfgRes = await fetch('/api/firebase-config', { cache: 'no-store' });
-    if (!cfgRes.ok) throw new Error(`HTTP ${cfgRes.status}`);
-    const firebaseConfig = await cfgRes.json();
+    let firebaseConfig = null;
+    const cfgRes = await fetch('api/firebase-config', { cache: 'no-store' }).catch(() => null);
+    if (cfgRes && cfgRes.ok) {
+      firebaseConfig = await cfgRes.json();
+    } else {
+      const staticRes = await fetch('firebase-applet-config.json', { cache: 'no-store' }).catch(() => null);
+      if (staticRes && staticRes.ok) {
+        const raw = await staticRes.json();
+        firebaseConfig = {
+          projectId: raw.projectId || '',
+          appId: raw.appId || '',
+          apiKey: raw.apiKey || '',
+          authDomain: raw.authDomain || '',
+          storageBucket: raw.storageBucket || '',
+          messagingSenderId: raw.messagingSenderId || '',
+        };
+      }
+    }
+    if (!firebaseConfig || !firebaseConfig.apiKey) {
+      throw new Error('Firebase configuration unavailable');
+    }
 
     const app = initializeApp(firebaseConfig);
     authInstance = getAuth(app);
